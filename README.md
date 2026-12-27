@@ -62,10 +62,10 @@ Unknown lines and standalone reasoning blocks are ignored. Each event body is ca
 
 ## Run locally
 
-The demo needs no build, account or API key. For local use, download the ZIP above, extract it, and serve the project directory on its own port.
+Extract the ZIP and run the built-in local server from the project directory with Node.js 22+. It serves only app files on loopback and requires no npm install. You can also generate a self-contained `DevTimeMachine.html` with `node tools/portable.cjs` and open it directly. The demo and local imports work offline.
 
 ```sh
-python3 -m http.server 8085 --bind 127.0.0.1
+node tools/serve.cjs
 ```
 
 Open [127.0.0.1:8085](http://127.0.0.1:8085/). Press **?** for help. Switch between English and Chinese in the header.
