@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta
+    name="description"
+    content="Replay local Codex and Claude Code sessions, step by step."
+  /><title>DevTimeMachine</title
+  ><link rel="stylesheet" href="style.css" />
+  <main>
+    <header>
+      <svg
+        width="32"
+        height="32"
+        viewBox="0 0 32 32"
+        stroke="currentColor"
+        fill="none"
+        stroke-width="2.6"
+      >
+        <path d="M4 16L15 6V26ZM16 16L28 6V26Z" /></svg
+      ><strong>DevTimeMachine</strong><small> / &nbsp; Session player</small
+      ><span class="grow"></span
+      ><a
+        class="mono"
+        href="https://github.com/bianyh/DevTimeMachine"
+        target="_blank"
+        rel="noreferrer"
+        >GitHub ↗</a
+      >
+    </header>
+    <div class="tools">
+      <div class="grow">
+        <div class="tag" id="mode">Demo session / 01</div>
+        <h1>Session replay</h1>
+      </div>
+      <button id="export">Export Markdown ↓</button
+      ><label class="button cta"
+        >Open JSONL<input hidden type="file" id="file"
+      /></label>
+    </div>
+    <div class="box pad">
+      <div class="row">
+        <button id="play" class="cta">▶ Play</button><button id="back">←</button
+        ><button id="next">→</button><span id="pos" class="mono"></span>
+        <div class="grow"></div>
+        <select aria-label="Playback speed" id="speed">
+          <option value="1800">1×</option>
+          <option value="900">2×</option>
+          <option value="450">4×</option>
+        </select>
+      </div>
+      <div id="wave"></div>
+      <input
+        aria-label="Seek"
+        style="width: 100%"
+        type="range"
+        min="0"
+        value="0"
+        id="seek"
+      />
+    </div>
+    <div class="grid" style="margin-top: 20px">
+      <section class="box pad">
+        <div class="row">
+          <span id="kind" class="tag"></span><small id="time"></small>
+        </div>
+        <h1 id="title" style="font-size: 32px; overflow-wrap: anywhere"></h1>
+        <pre id="detail" class="scroll"></pre>
+      </section>
+      <aside class="box pad">
+        <input
+          placeholder="Search events…"
+          aria-label="Search"
+          id="q"
+          style="width: 100%"
+        />
+        <div id="list" class="scroll" style="height: 310px"></div>
+      </aside>
+    </div>
+    <footer>
+      <span role="status" id="notice"></span
+      ><span>Local processing · v0.1.0</span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</html>
