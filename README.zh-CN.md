@@ -1,0 +1,71 @@
+<div align="center">
+  <a href="https://bianyh.github.io/DevTimeMachine/?lang=zh"><img width="56" height="56" src="assets/icon.svg" alt=""></a>
+  <h1>DevTimeMachine</h1>
+  <p><strong>回放编程会话，找到失败测试和修复它的修改，导出可以复盘的片段。</strong></p>
+  <p><a href="https://bianyh.github.io/DevTimeMachine/?lang=zh"><strong>▶ 直接体验</strong></a>　·　<a href="https://github.com/bianyh/DevTimeMachine/archive/refs/heads/main.zip">下载源码</a>　·　<a href="https://bianyh.github.io/AgentTown/gallery/?lang=zh">项目馆</a>　·　<a href="README.md">English</a></p>
+  <a href="https://bianyh.github.io/DevTimeMachine/?lang=zh"><img src="demo.gif" width="100%" alt="DevTimeMachine · 使用示例数据的实际运行画面"></a>
+</div>
+
+## 一分钟复盘
+
+[打开播放器](https://bianyh.github.io/DevTimeMachine/?lang=zh)，按 **E** 定位失败测试，点击 **转到 Shell** 找到命令，用 **→** 查看后续修复。时间轴颜色对应事件类型，高度表示文本长度，底部的短线标出收藏。
+
+| 目标 | 方法 |
+| --- | --- |
+| 回放自己的日志 | 拖入一份不超过 32 MB 的 Codex CLI 或 Claude Code JSONL 日志，无需上传或登录。 |
+| 查找高消耗轮次 | 在 **费率** 中输入每百万 Token 的单价。**轮次** 从用户提问开始分组。 |
+| 审查文件 | 在 **文件** 中筛选已记录的路径。结构化 Edit 记录显示逐行差异。 |
+| 编写复盘 | 按 **B** 收藏，设置起点与终点后导出 Markdown 或 JSONL。 |
+| 继续开发 | 选择交接文档，内容截止到当前事件或所选范围终点，以较早者为准。 |
+
+**空格** 播放或暂停，**← / →** 单步移动，**E / Shift + E** 跳转错误，**/** 搜索。筛选只影响索引。按时间回放将间隔限制为 0.25–5 秒。
+
+## 用主动快照恢复真实文件
+
+日志通常只包含局部改动。修改前，在自己的工作目录运行仓库附带的工具，指定要保留的 UTF-8 文件。
+
+```sh
+node /path/to/DevTimeMachine/tools/checkpoint.cjs save before.dtm src/main.js README.md
+# 修改后再保存一份
+node /path/to/DevTimeMachine/tools/checkpoint.cjs save after.dtm src/main.js README.md
+node /path/to/DevTimeMachine/tools/checkpoint.cjs restore before.dtm recovered-copy
+```
+
+在 **快照** 中选择两个 `.dtm` 文件，就能比较相邻版本，跳转到时间最接近的事件，或下载文件文本。恢复要求目标目录尚不存在，原工作区保持不变。每份快照最多 100 个可见文件，总计 2 MB，拒绝符号链接、隐藏路径和常见私密文件类型。
+
+> [!IMPORTANT]
+> 快照包含**明文源码**。请勿提交到版本库。播放器不会执行日志命令。恢复只针对所选文件，无法还原运行环境、账号或助手状态。
+
+## 如何理解统计数据
+
+解析器按 ID 配对调用与结果，支持 Codex 累计用量和 Claude 消息用量。缓存读写、普通输入和输出分别计费。费率统一应用于整份日志，缺失用量、混合模型和日志截断均会影响估算。
+
+未知行和单独的推理块会跳过。每个事件正文最多保留 96,000 个字符，详情最多展示 1,800 行。导出的标准化 JSONL 可以在这里或 [AgentTown](https://github.com/bianyh/AgentTown) 重新播放。自动脱敏仅覆盖部分常见标识、主目录路径和赋值内容，分享前务必检查全文。收藏与费率只在当前页面生效。
+
+## 本地运行
+
+示例无需构建、注册或提供 API Key。下载上方 ZIP，解压后在项目目录中用单独端口启动本地服务。
+
+```sh
+python3 -m http.server 8085 --bind 127.0.0.1
+```
+
+访问 [127.0.0.1:8085](http://127.0.0.1:8085/?lang=zh). 按 **?** 查看帮助，顶部可以切换中英文。
+
+
+
+## 测试与贡献
+
+测试需要 Node.js 22 或更新版本。浏览器测试使用 Playwright Core 和本机的 Chromium。
+
+```sh
+node --test tests/*.test.cjs
+npm install --no-save --package-lock=false playwright-core
+CHROME=/path/to/chromium node tests/browser.cjs
+```
+
+欢迎提交可复现的问题。请提供虚构的最小示例、浏览器版本和预期行为，避免将真实私密文件上传到 Issue 或 PR。
+
+## 许可证
+
+[MIT](LICENSE) · 通过 Fontsource 获取的本地字体 · [jetbrains-mono](assets/jetbrains-mono-LICENSE.txt) · [manrope](assets/manrope-LICENSE.txt)

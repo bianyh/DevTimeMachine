@@ -1,29 +1,71 @@
-# DevTimeMachine
+<div align="center">
+  <a href="https://bianyh.github.io/DevTimeMachine/"><img width="56" height="56" src="assets/icon.svg" alt=""></a>
+  <h1>DevTimeMachine</h1>
+  <p><strong>Find the failed test, inspect the edit that fixed it, and hand off a reproducible excerpt.</strong></p>
+  <p><a href="https://bianyh.github.io/DevTimeMachine/"><strong>▶ Try it in your browser</strong></a>　·　<a href="https://github.com/bianyh/DevTimeMachine/archive/refs/heads/main.zip">Download ZIP</a>　·　<a href="https://bianyh.github.io/AgentTown/gallery/">Project gallery</a>　·　<a href="README.zh-CN.md">简体中文</a></p>
+  <a href="https://bianyh.github.io/DevTimeMachine/"><img src="demo.gif" width="100%" alt="DevTimeMachine · interactive demo with fictional data"></a>
+</div>
 
-Replay local Codex and Claude Code sessions, step by step.
+## Solve the demo in a minute
 
-![DevTimeMachine screenshot with example data](preview.png)
+[Open the player](https://bianyh.github.io/DevTimeMachine/). Press **E** to find a failed test. Follow **Jump to Shell** to see the command. Use **→** to step through the fix. The colored timeline encodes event type and approximate text length. Underlines mark saved events.
+
+| Task | How |
+| --- | --- |
+| Replay your own session | Drop one local Codex CLI rollout or Claude Code JSONL file up to 32 MB. No upload or login. |
+| Find an expensive turn | Click **Rates** to enter your own prices per million tokens. **Turns** groups events from each prompt to the next. |
+| Review a file | Use **Files** to filter recorded paths. Structured Edit blocks are shown as line diffs. |
+| Save a walkthrough | Mark useful events with **B**, set the in/out points, then export Markdown or JSONL. |
+| Continue elsewhere | Choose the handoff format. It stops at the current event or the end of the selected range, whichever comes first. |
+
+**Space** plays or pauses. **← / →** move one event, **E / Shift + E** navigate errors, **/** searches. The index can be filtered while playback still follows the original order. Timed playback clamps gaps to 0.25–5 seconds.
+
+## Restore real files with opt-in checkpoints
+
+A tool call may show only part of a file. Capture full UTF-8 files explicitly before a risky change. Run these commands in your own working directory, pointing to the downloaded helper.
+
+```sh
+node /path/to/DevTimeMachine/tools/checkpoint.cjs save before.dtm src/main.js README.md
+# After editing, capture a second version
+node /path/to/DevTimeMachine/tools/checkpoint.cjs save after.dtm src/main.js README.md
+node /path/to/DevTimeMachine/tools/checkpoint.cjs restore before.dtm recovered-copy
+```
+
+Open both `.dtm` files under **Checkpoints**. Compare matching paths, jump to the nearest timestamp, or save a file as text. Restore requires a **new directory** and leaves the working tree alone. Review the recovered files before copying them back. The tool accepts up to 100 visible files totaling 2 MB per capture. Missing files stop the capture. Symlinks, hidden paths and common private file types are rejected.
+
+> [!IMPORTANT]
+> A checkpoint contains **unencrypted source text**. Keep it outside version control. The viewer never executes logged commands. Checkpoints restore chosen files only, and cannot recreate the runtime environment, credentials or agent state.
+
+## Reading the numbers
+
+The parser pairs calls and results by ID and understands Codex cumulative usage and Claude message usage. Cache reads, cache creation, uncached input and output are priced separately. One rate card applies to the whole log. Missing usage, mixed models and incomplete sessions affect estimates. Use the result for planning.
+
+Unknown lines and standalone reasoning blocks are ignored. Each event body is capped at 96,000 characters. The detail view displays up to 1,800 lines. JSONL export contains normalized events and can be reopened here or in [AgentTown](https://github.com/bianyh/AgentTown). Masking is best effort for common identifiers, home paths and assignment values. Read the full export before sharing. Bookmarks and rates live only in this tab.
 
 ## Run locally
 
-Download the [ZIP](https://github.com/bianyh/DevTimeMachine/archive/refs/heads/main.zip) and open `index.html` in a modern desktop browser. For a stable local origin and access to browser features that require localhost, run the following from the project folder.
+The demo needs no build, account or API key. For local use, download the ZIP above, extract it, and serve the project directory on its own port.
 
 ```sh
 python3 -m http.server 8085 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8085. No build, account or package installation required.
+Open [127.0.0.1:8085](http://127.0.0.1:8085/). Press **?** for help. Switch between English and Chinese in the header.
 
-## Replay a session
 
-Open a local Codex CLI rollout or Claude Code JSONL file. Seek with the slider, search text, click an event or play at 1× to 4×. Playback uses equal time per event. The bars sample up to 200 events. Search displays a window of up to 100 matches. The detail pane displays up to 50,000 characters.
 
-The parser reads common prompts, replies, tool calls, outputs and Codex usage events, skipping unknown records. This viewer has no shell access and cannot roll files back or rerun commands. Markdown export includes **all parsed events**, potentially including private prompts and command output. Keep logs and exports private.
+## Tests and contributions
 
-## Development
+Use Node.js 22+ for the tests. The browser checks use Playwright Core with a local Chromium executable.
 
-Edit the plain HTML, CSS and JavaScript directly. Reload the page to test. The preview uses fictional demo data. Contributions with a reproducible example are welcome. Please remove personal information from examples and screenshots.
+```sh
+node --test tests/*.test.cjs
+npm install --no-save --package-lock=false playwright-core
+CHROME=/path/to/chromium node tests/browser.cjs
+```
+
+When reporting a bug, include a minimal example with fictional data, browser version and expected behavior. Please keep private files out of issues and pull requests.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · Self-hosted fonts distributed via Fontsource · [jetbrains-mono](assets/jetbrains-mono-LICENSE.txt) · [manrope](assets/manrope-LICENSE.txt)
