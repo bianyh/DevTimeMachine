@@ -57,6 +57,7 @@ function load(raw, demo = false) {
     );
   stop();
   events = data.events;
+  sessionIsDemo = demo;
   metrics = Session.stats(events);
   turns = Replay.grouped(events, Session.stats);
   marks.clear();
@@ -551,55 +552,255 @@ $("download").onclick = () => {
   );
   $("share").close();
 };
+let replaying = false,
+  proposed = null,
+  exampleOnly = false,
+  sessionIsDemo = true;
+const statusText = {
+  applied: t("Applied", "已应用"),
+  failed: t("Skipped failure", "失败已跳过"),
+  pending: t("Awaiting result", "尚无回执"),
+  early: t("Select an event after the checkpoint.", "请选择快照之后的事件。"),
+  root: t(
+    "Enter the original project directory below to map absolute paths.",
+    "请在下方填写原项目目录以匹配绝对路径。",
+  ),
+  mixed: t("Mixed line endings.", "文件混用了多种换行符。"),
+  overlap: t(
+    "The edit overlaps the checkpoint or another edit.",
+    "编辑时间与快照或另一条编辑重叠。",
+  ),
+  unstamped: t("A timestamp is missing.", "缺少时间戳。"),
+  ambiguous: t("The change lacks unique context.", "无法唯一定位修改位置。"),
+  mismatch: t("The original text did not match.", "找不到完全匹配的原文。"),
+  truncated: t("The edit is incomplete.", "编辑内容不完整。"),
+  limit: t("The change exceeds the replay limit.", "修改超出回放上限。"),
+  unverified: t("Could not confirm success.", "无法确认修改成功。"),
+  unsupported: t("Unsupported edit format.", "无法识别这项修改。"),
+};
 function clearVersions() {
   loaded = [];
+  proposed = null;
+  replaying = false;
   $("versions").hidden = true;
+  $("captureIntro").hidden = false;
   $("compare").textContent = "";
+  $("logRoot").value = "";
+  $("audit").replaceChildren();
+  $("outcome").textContent = "";
   $("path").replaceChildren();
   $("revision").replaceChildren();
   $("captureStatus").textContent = "";
 }
+function displayCapture(before, after, compare) {
+  // Bound the visual diff separately. A download still contains the full file.
+  const cap = 96000;
+  const clipped = after.length > cap || (compare && before.length > cap);
+  let start = 0;
+  if (clipped && compare && before !== after) {
+    const end = Math.min(before.length, after.length);
+    let offset = 0;
+    while (offset < end && before[offset] === after[offset]) offset++;
+    start = Math.max(0, offset - 700);
+  }
+  const text = compare
+    ? Replay.diff(
+        before.slice(start, start + cap),
+        after.slice(start, start + cap),
+      )
+    : after.slice(0, cap);
+  const rows = mask(text.slice(0, cap)).split("\n");
+  $("compare").innerHTML =
+    rows
+      .slice(0, 1800)
+      .map((line) => {
+        const cls = compare
+          ? line[0] === "+"
+            ? "add"
+            : line[0] === "-"
+              ? "del"
+              : line.startsWith("@@")
+                ? "hunk"
+                : ""
+          : "";
+        return `<span class="${cls}">${esc(line) || " "}</span>`;
+      })
+      .join("\n") +
+    (clipped || rows.length > 1800 || text.length > cap
+      ? "\n… " + t("Partial preview", "仅预览部分文本")
+      : "");
+  $("compare").scrollTop = 0;
+}
 function compare() {
+  if (!loaded.length) return;
   const i = +$("revision").value,
     chosen = loaded[i].files[+$("path").value];
-  const old = loaded[i - 1]?.files.find((f) => f.path === chosen.path);
-  const text = old ? Replay.diff(old.text, chosen.text) : chosen.text;
-  $("compare").textContent =
-    mask(text.slice(0, 96000)) + (text.length > 96000 ? "\n…" : "");
-  $("captureStatus").textContent =
-    (old
-      ? t("Compared with previous capture", "对比上一快照")
-      : t("Full file view", "文件内容")) +
-    " · " +
-    t("Downloads keep the original text.", "下载保留未经脱敏的原始内容。");
+  proposed = null;
+  if (!replaying) {
+    const old = loaded[i - 1]?.files.find((f) => f.path === chosen.path);
+    displayCapture(old?.text, chosen.text, !!old);
+    $("captureStatus").textContent =
+      (old
+        ? t("Compared with previous capture", "对比上一快照")
+        : t("Full file view", "文件内容")) +
+      " · " +
+      t("Downloads keep the original text.", "下载保留未经脱敏的原始内容。");
+    return;
+  }
+  const idx = +$("moment").value - 1;
+  const file = Revision.project(
+    loaded[i],
+    chosen.path,
+    events,
+    idx,
+    $("logRoot").value.trim(),
+  );
+  proposed = file.derived;
+  $("propose").disabled = !proposed;
+  $("momentLabel").textContent =
+    `#${idx + 1} / ${fmt(events.length)}   ·   ${labels[events[idx].type]}   ·   ${timestamp(events[idx].time)}`;
+  const outcome = $("outcome");
+  outcome.className = file.blocked
+    ? "blocked"
+    : file.applied
+      ? "confirmed"
+      : "";
+  outcome.textContent = file.blocked
+    ? t("Stopped · ", "已停止 · ") + statusText[file.blocked]
+    : file.applied
+      ? fmt(file.applied) +
+        t(" confirmed edit" + (file.applied === 1 ? "" : "s"), " 次已确认修改")
+      : t(
+          "No confirmed edits yet. Showing the checkpoint.",
+          "尚无已确认的修改，当前显示基准快照。",
+        );
+  $("audit").innerHTML = file.history
+    .slice(-100)
+    .map((step) => {
+      const applied = step.status === "applied",
+        pos = step.index;
+      const title = `#${pos + 1} · ${step.title} · ${statusText[step.status]} ↗`;
+      return `<button class="mini ${applied ? "verified" : ""}" data-inspect="${pos}">${esc(title)}</button>`;
+    })
+    .join("");
+  if (file.blocked === "root") $("pathMapping").open = true;
+  displayCapture(
+    file.before,
+    file.text,
+    file.applied > 0 && !$("whole").checked,
+  );
+  $("captureStatus").textContent = t(
+    "Proposed version from structured edits. Shell commands and manual changes are missing. Downloads include unmasked source.",
+    "候选版本仅根据结构化编辑推算，无法涵盖终端命令和手动修改。下载包含未经脱敏的源码。",
+  );
 }
-function paths() {
+function paths(keep = false) {
   const i = +$("revision").value;
+  const old = keep ? $("path").selectedOptions[0]?.textContent : null;
   $("path").innerHTML = loaded[i].files
     .map((file, j) => `<option value="${j}">${esc(mask(file.path))}</option>`)
     .join("");
+  if (old != null) {
+    const index = loaded[i].files.findIndex((file) => mask(file.path) === old);
+    if (index >= 0) $("path").value = index;
+  }
   compare();
 }
-function versions(captures) {
+function setReplay(enable) {
+  if (!loaded.length || (enable && sessionIsDemo !== exampleOnly)) return;
+  replaying = enable;
+  $("traceEdits").setAttribute("aria-pressed", enable);
+  $("adjacent").setAttribute("aria-pressed", !enable);
+  $("projection").hidden =
+    $("propose").hidden =
+    $("wholeLabel").hidden =
+      !enable;
+  $("version").hidden = enable;
+  $("jump").textContent = enable
+    ? t("View event", "查看事件")
+    : t("Nearest event", "跳到最近事件");
+  $("revision").value = enable ? 0 : loaded.length - 1;
+  paths(true);
+}
+function versions(captures, example = false) {
+  clearVersions();
   loaded = captures.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+  exampleOnly = example;
   $("versions").hidden = false;
+  $("captureIntro").hidden = true;
   $("revision").innerHTML = loaded
     .map((c, i) => `<option value="${i}">${i + 1} · ${esc(c.time)}</option>`)
     .join("");
-  $("revision").value = loaded.length - 1;
-  paths();
+  $("moment").max = events.length;
+  $("moment").value = events.length;
+  $("whole").checked = false;
+  $("pathMapping").open = false;
+  $("traceEdits").disabled = sessionIsDemo !== exampleOnly;
+  $("traceEdits").title = $("traceEdits").disabled
+    ? t(
+        "Open a matching session and checkpoint first.",
+        "请先打开对应会话与快照。",
+      )
+    : "";
+  setReplay(false);
+  if ($("traceEdits").disabled)
+    $("captureStatus").textContent = t(
+      "For replay, open a matching session first, then load its checkpoint.",
+      "如需回放，请先打开对应会话，再载入该会话的快照。",
+    );
 }
 $("snap").onclick = () => {
   stop();
-  if (loaded.length) paths();
+  if (loaded.length) paths(true);
   $("checkpoints").showModal();
 };
 $("forget").onclick = clearVersions;
 $("pickCheckpoint").onclick = () => $("captures").click();
-$("sampleCheckpoint").onclick = () => versions([...Demo.snapshots]);
-$("revision").onchange = paths;
-$("path").onchange = compare;
+$("sampleCheckpoint").onclick = () => versions([...Demo.snapshots], true);
+$("revision").onchange = () => paths(true);
+$("path").onchange = $("whole").onchange = compare;
+$("logRoot").oninput = $("moment").oninput = compare;
+$("traceEdits").onclick = () => {
+  if (!replaying) setReplay(true);
+};
+$("adjacent").onclick = () => {
+  if (replaying) setReplay(false);
+};
+$("atCursor").onclick = () => {
+  $("moment").value = selected + 1;
+  compare();
+};
+$("atEnd").onclick = () => {
+  $("moment").value = events.length;
+  compare();
+};
+function inspectEvent(index) {
+  $("checkpoints").close();
+  show(index);
+}
+$("audit").onclick = (e) => {
+  const item = e.target.closest("[data-inspect]");
+  if (item) inspectEvent(+item.dataset.inspect);
+};
+$("propose").onclick = () => {
+  if (!proposed || !replaying) return;
+  if (
+    confirm(
+      t(
+        "Save this proposed version as a plaintext .dtm checkpoint with unmasked source? Review it before use.",
+        "将候选版本保存为包含未经脱敏源码的明文 .dtm 快照吗？请在使用前核对。",
+      ),
+    )
+  ) {
+    save(
+      new Blob([JSON.stringify(proposed)], { type: "application/json" }),
+      "proposal-" + $("moment").value + ".dtm",
+    );
+  }
+};
+
 $("jump").onclick = () => {
+  if (replaying) return inspectEvent(+$("moment").value - 1);
   const time = Date.parse(loaded[+$("revision").value].time);
   let best = -1;
   events.forEach((e, i) => {
@@ -723,3 +924,10 @@ guide(
   ],
 );
 load(Demo.events, true);
+if (params.get("tour") === "edit") {
+  $("snap").click();
+  $("sampleCheckpoint").click();
+  $("traceEdits").click();
+  $("moment").value = 13;
+  compare();
+}

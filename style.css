@@ -453,3 +453,111 @@ body {
     max-width: 70px;
   }
 }
+#captureIntro pre {
+  margin-top: 14px;
+}
+#checkpoints .stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+#checkpoints .revisionHeads {
+  justify-content: space-between;
+}
+#checkpoints .capturePick {
+  margin-top: 14px;
+}
+.capturePick select {
+  font:
+    12px/1.5 Mono,
+    monospace;
+  flex: 1 1 220px;
+}
+#checkpoints #compare {
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: min(250px, 35vh);
+  font-size: 12px;
+}
+#compare > span {
+  padding: 2px 0;
+}
+#moment {
+  margin: 9px 0;
+  width: 100%;
+}
+#momentLabel {
+  font:
+    12px/1.7 Mono,
+    monospace;
+  flex-basis: 180px;
+  color: var(--accent);
+}
+#projection {
+  background: linear-gradient(125deg, #302938, #26232e);
+  padding: 15px;
+  border-radius: 12px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+}
+#outcome {
+  font-size: 14px;
+  font-weight: 700;
+}
+#outcome.confirmed,
+#audit button.verified {
+  color: var(--mint);
+}
+#outcome.blocked {
+  color: var(--red);
+}
+#audit:not(:empty) {
+  margin-top: 10px;
+  max-height: 93px;
+}
+#pathMapping {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+#pathMapping label {
+  display: block;
+  margin-top: 8px;
+  font-size: 12px;
+}
+#logRoot {
+  font-size: 14px;
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+@media (max-width: 540px) {
+  #projection {
+    padding: 10px;
+  }
+  #checkpoints .row {
+    gap: 6px;
+  }
+  #checkpoints button {
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  #checkpoints .segment button {
+    padding: 6px 7px;
+  }
+  #checkpoints #compare {
+    font-size: 11px;
+    padding: 8px;
+  }
+  #checkpoints .capturePick {
+    margin-top: 10px;
+  }
+}
+@media (max-width: 540px) {
+  #momentLabel {
+    flex-basis: 100%;
+  }
+  #projection .row button {
+    flex: 1;
+  }
+}

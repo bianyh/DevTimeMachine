@@ -36,6 +36,24 @@ Open both `.dtm` files under **Checkpoints**. Compare matching paths, jump to th
 > [!IMPORTANT]
 > A checkpoint contains **unencrypted source text**. Keep it outside version control. The viewer never executes logged commands. Checkpoints restore chosen files only, and cannot recreate the runtime environment, credentials or agent state.
 
+## What did this file look like at event 13?
+
+[Try the edit timeline](https://bianyh.github.io/DevTimeMachine/?tour=edit) and move the slider from **12** to **13**. The call at #12 is still pending. Only the matching success message at #13 changes the preview. Click the edit badge to inspect the recorded call.
+
+For your own work, open the **original** JSONL session first. Under **Checkpoints** load a capture made before the edit, choose **Replay edits**, select a file, then move the slider. Supply the original project directory if the log uses absolute paths. The directory is used only as a string prefix.
+
+```sh
+# Preview the confirmed edits through the 13th displayed event
+node tools/rebuild.cjs before.dtm session.jsonl src/main.js --to 13
+# Save the latest proposal, then inspect it in a new directory
+node tools/rebuild.cjs before.dtm session.jsonl src/main.js --root /work/project --out review.dtm
+node tools/checkpoint.cjs restore review.dtm review-folder
+```
+
+A proposal contains one unmasked file. Replay handles exact Codex `Update File` patches and Claude Code `Edit`, `MultiEdit` and `Write` records with matching, recognized success messages. It skips failed or pending calls. Ambiguous context, partial edits, mixed line endings in patches, conflicting timestamps or unknown results can stop replay. Use the last matching checkpoint for reliable recovery.
+
+A transcript is incomplete evidence. Manual edits, shell commands, skipped lines, renames, file creation and deletion are outside this model. The candidate may differ from what was on disk. Always review the diff.
+
 ## Reading the numbers
 
 The parser pairs calls and results by ID and understands Codex cumulative usage and Claude message usage. Cache reads, cache creation, uncached input and output are priced separately. One rate card applies to the whole log. Missing usage, mixed models and incomplete sessions affect estimates. Use the result for planning.
@@ -52,11 +70,9 @@ python3 -m http.server 8085 --bind 127.0.0.1
 
 Open [127.0.0.1:8085](http://127.0.0.1:8085/). Press **?** for help. Switch between English and Chinese in the header.
 
-
-
 ## Tests and contributions
 
-Use Node.js 22+ for the tests. The browser checks use Playwright Core with a local Chromium executable.
+Use Node.js 22+ for the tests. The browser checks use Playwright Core. The default engine is Chromium. Set `BROWSER=firefox` or `BROWSER=webkit` for another Playwright engine and `BROWSER_PATH` to specify a matching binary.
 
 ```sh
 node --test tests/*.test.cjs

@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="style.css" />
     <link rel="preload" as="script" href="session.js" />
     <link rel="preload" as="script" href="checkpoint.js" />
+    <link rel="preload" as="script" href="revision.js" />
     <link rel="preload" as="script" href="replay.js" />
     <link rel="preload" as="script" href="demo.js" />
     <link rel="preload" as="script" href="app.js" />
@@ -266,16 +267,17 @@
         </button>
       </div>
       <div class="stack">
-        <p
-          data-zh="用仓库中的工具主动保存完整的 UTF-8 文件。打开两份以上 .dtm 文件可比较相邻版本。普通会话日志通常没有完整源码。"
-        >
-          Capture selected UTF-8 files with the included CLI. Open two or more
-          .dtm files to compare adjacent versions. Transcripts rarely include
-          full source.
-        </p>
-        <pre>
+        <div id="captureIntro">
+          <p
+            data-zh="先打开会话日志，再载入修改前的 .dtm 文件，即可逐条回放有成功回执的修改。也可直接比较两份快照。"
+          >
+            Open a session, then load an earlier .dtm checkpoint to replay
+            confirmed edits. You can also compare two captures directly.
+          </p>
+          <pre class="scroll">
 node tools/checkpoint.cjs save before.dtm src/app.js
 node tools/checkpoint.cjs restore before.dtm new-folder</pre>
+        </div>
         <div class="row">
           <button class="cta" id="pickCheckpoint">
             <i data-icon="folder"></i
@@ -291,19 +293,77 @@ node tools/checkpoint.cjs restore before.dtm new-folder</pre>
           </button>
         </div>
         <div id="versions" hidden>
-          <div class="row">
-            <select id="revision" aria-label="Checkpoint"></select
-            ><select id="path" class="grow" aria-label="File"></select>
+          <div class="row revisionHeads">
+            <div class="segment">
+              <button id="adjacent" aria-pressed="true" data-zh="比较快照">
+                Compare
+              </button>
+              <button id="traceEdits" aria-pressed="false" data-zh="回放修改">
+                Replay edits
+              </button>
+            </div>
+            <label id="wholeLabel" hidden
+              ><input type="checkbox" id="whole" />
+              <span data-zh="完整文件">Full file</span></label
+            >
           </div>
-          <pre id="compare" class="scroll"></pre>
+          <div class="row capturePick">
+            <select id="revision" aria-label="Checkpoint"></select>
+            <select id="path" class="grow" aria-label="File"></select>
+          </div>
+          <div id="projection" hidden>
+            <div class="row">
+              <strong id="momentLabel" class="grow"></strong>
+              <button class="mini" id="atCursor" data-zh="播放器位置">
+                At cursor
+              </button>
+              <button class="mini" id="atEnd" data-zh="末尾">End</button>
+            </div>
+            <input
+              id="moment"
+              aria-labelledby="momentLabel"
+              type="range"
+              min="1"
+              step="1"
+            />
+            <div id="outcome" role="status"></div>
+            <div id="audit" class="row scroll"></div>
+            <details id="pathMapping">
+              <summary data-zh="日志中使用了绝对路径？">
+                Map absolute log paths
+              </summary>
+              <label
+                ><span data-zh="日志中记录的项目根目录。仅用于匹配路径。"
+                  >Project directory as recorded. Used for matching only.</span
+                >
+                <input
+                  id="logRoot"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="/work/project"
+                  maxlength="1000"
+              /></label>
+            </details>
+          </div>
+          <pre id="compare" class="scroll" tabindex="0"></pre>
           <div class="row">
-            <button id="jump" data-zh="跳到最近事件">Nearest event</button
-            ><button id="version" data-zh="下载原始文件">
-              Save original file</button
-            ><button id="forget" class="bare" data-zh="清空快照">Clear</button>
+            <button id="jump" data-zh="跳到最近事件">Nearest event</button>
+            <button id="version" data-zh="下载原始文件">
+              Save original file
+            </button>
+            <button
+              id="propose"
+              class="cta"
+              hidden
+              disabled
+              data-zh="保存候选快照"
+            >
+              Save proposal
+            </button>
+            <button id="forget" class="bare" data-zh="清空快照">Clear</button>
           </div>
         </div>
-        <small id="captureStatus"></small>
+        <small id="captureStatus" role="status"></small>
       </div>
     </dialog>
 
@@ -362,7 +422,7 @@ node tools/checkpoint.cjs restore before.dtm new-folder</pre>
     </div>
     <script
       src="ui.js"
-      data-files="session.js checkpoint.js replay.js demo.js app.js"
+      data-files="session.js checkpoint.js revision.js replay.js demo.js app.js"
     ></script>
   </body>
 </html>

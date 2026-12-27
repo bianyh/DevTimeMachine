@@ -77,6 +77,12 @@ const Session = (() => {
             path: paths[0],
             before: clipped(edit.old_string ?? ""),
             after: clipped(edit.new_string),
+            ...(edit.replace_all === true ? { all: true } : {}),
+            ...(typeof edit.old_string !== "string" ||
+            edit.old_string.length > 96000 ||
+            edit.new_string.length > 96000
+              ? { incomplete: true }
+              : {}),
           });
         else if (/write/i.test(name) && typeof edit?.content === "string")
           changes.push({
@@ -91,6 +97,15 @@ const Session = (() => {
       text: clipped(text),
       paths: [...new Set(paths)].slice(0, 200),
       changes,
+      ...(Array.isArray(args?.edits) && args.edits.length !== changes.length
+        ? { moreEdits: true }
+        : {}),
+      ...(typeof patch === "string" &&
+      patch.startsWith("*** ") &&
+      patch !== text
+        ? { patch: clipped(patch) }
+        : {}),
+      ...(paths.length > 200 ? { morePaths: true } : {}),
     };
   }
   function parse(raw, options = {}) {
@@ -131,6 +146,7 @@ const Session = (() => {
         if (options.maxText) event.text = clipped(event.text, options.maxText);
         if (options.compact) {
           delete event.changes;
+          delete event.patch;
         }
         rows.push(event);
         return event;
@@ -141,10 +157,26 @@ const Session = (() => {
           call: str(id),
           paths: detail.paths,
           changes: detail.changes,
+          ...(detail.moreEdits ? { moreEdits: true } : {}),
+          ...(detail.morePaths ? { morePaths: true } : {}),
+          ...(detail.patch ? { patch: detail.patch } : {}),
         });
       };
       const result = (id, out, bad = false) => {
         const s = body(out);
+        // Some Codex results wrap the command output and exit code in JSON.
+        if (s.trimStart().startsWith("{")) {
+          try {
+            const result = JSON.parse(s);
+            if (
+              result?.metadata?.exit_code != null &&
+              Number(result.metadata.exit_code) !== 0
+            )
+              bad = true;
+          } catch {
+            /* plain output */
+          }
+        }
         bad =
           bad ||
           /(?:Process exited with code |exit code[:= ]+)[1-9]\d*|^error:|^Traceback \(most recent call last\)/im.test(
@@ -173,7 +205,11 @@ const Session = (() => {
             break;
           case "function_call_output":
           case "custom_tool_call_output":
-            result(p.call_id, p.output, p.status === "failed");
+            result(
+              p.call_id,
+              p.output,
+              ["failed", "cancelled", "canceled"].includes(p.status),
+            );
             break;
           case "user_message":
           case "agent_message":
@@ -271,6 +307,8 @@ const Session = (() => {
           more.paths = r.paths
             .filter((x) => typeof x === "string")
             .slice(0, 200);
+        if (Array.isArray(r.paths) && r.paths.length > 200)
+          more.morePaths = true;
         if (r.usage)
           more.usage = Object.fromEntries(
             Object.keys(metrics()).map((k) => [k, number(r.usage[k])]),

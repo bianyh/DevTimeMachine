@@ -36,6 +36,24 @@ node /path/to/DevTimeMachine/tools/checkpoint.cjs restore before.dtm recovered-c
 > [!IMPORTANT]
 > 快照包含**明文源码**。请勿提交到版本库。播放器不会执行日志命令。恢复只针对所选文件，无法还原运行环境、账号或助手状态。
 
+## 第 13 条事件发生时，代码是什么样？
+
+[直接打开修改时间线](https://bianyh.github.io/DevTimeMachine/?lang=zh&tour=edit)，把滑块从 **12** 移到 **13**。第 12 条还是调用请求，直到第 13 条出现对应的成功回执，预览才会变化。点击修改记录可查看原始调用。
+
+使用自己的数据时，先打开**原始 JSONL 会话**。在 **快照** 中载入修改前的快照，选择 **回放修改**，选中文件并拖动滑块。如果日志记录的是绝对路径，填入当时的项目根目录即可。该目录只用于字符串匹配。
+
+```sh
+# 预览播放器第 13 条事件之前及当时已确认的修改
+node tools/rebuild.cjs before.dtm session.jsonl src/main.js --to 13
+# 保存最后的候选版本，再还原到新目录中查看
+node tools/rebuild.cjs before.dtm session.jsonl src/main.js --root /work/project --out review.dtm
+node tools/checkpoint.cjs restore review.dtm review-folder
+```
+
+候选快照仅含一个未经脱敏的文件。支持上下文精确匹配的 Codex `Update File` 补丁和 Claude Code 的 `Edit`、`MultiEdit`、`Write`，要求有匹配且可识别的成功回执。失败和等待中的操作会跳过。多处匹配、编辑内容截断、补丁换行符混用、时间冲突或回执无法确认时会停止推算。
+
+日志只记录一部分变化。手动修改、终端命令、被跳过的记录、改名、新建及删除都无法完整还原。候选版本可能和当时磁盘上的文件不同，请使用前核对差异。需要精确恢复时请直接选用当时保存的快照。
+
 ## 如何理解统计数据
 
 解析器按 ID 配对调用与结果，支持 Codex 累计用量和 Claude 消息用量。缓存读写、普通输入和输出分别计费。费率统一应用于整份日志，缺失用量、混合模型和日志截断均会影响估算。
@@ -52,11 +70,9 @@ python3 -m http.server 8085 --bind 127.0.0.1
 
 访问 [127.0.0.1:8085](http://127.0.0.1:8085/?lang=zh). 按 **?** 查看帮助，顶部可以切换中英文。
 
-
-
 ## 测试与贡献
 
-测试需要 Node.js 22 或更新版本。浏览器测试使用 Playwright Core 和本机的 Chromium。
+测试需要 Node.js 22 或更新版本。浏览器测试使用 Playwright Core，默认选择 Chromium。可设置 `BROWSER=firefox` 或 `BROWSER=webkit` 选择其他内核，用 `BROWSER_PATH` 指向对应的 Playwright 浏览器。
 
 ```sh
 node --test tests/*.test.cjs
